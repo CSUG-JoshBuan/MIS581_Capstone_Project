@@ -1,0 +1,109 @@
+/* Import Dataset */
+PROC IMPORT DATAFILE = '/home/u63909381/MIS581_Capstone_Dataset.csv'
+	OUT = WORK.StudentPerformance
+	REPLACE;
+	GETNAMES = YES;
+RUN;
+
+/* Summary Statistics */
+
+ods noproctitle;
+ods graphics / imagemap=on;
+
+proc means data=WORK.STUDENTPERFORMANCE chartype mean min max median n nmiss 
+		vardef=df qmethod=os;
+	var Age StudyTimeWeekly Absences GPA;
+run;
+
+/* Gender - Mean GPA Bar Chart */
+
+ods graphics / reset width=6.4in height=4.8in imagemap;
+
+proc sgplot data=WORK.STUDENTPERFORMANCE;
+	vbar Gender / response=GPA stat=mean;
+	yaxis grid;
+run;
+
+ods graphics / reset;
+
+/* Ethnicity - Mean GPA Bar Chart */
+
+ods graphics / reset width=6.4in height=4.8in imagemap;
+
+proc sgplot data=WORK.STUDENTPERFORMANCE;
+	vbar Ethnicity / response=GPA stat=mean;
+	yaxis grid;
+run;
+
+ods graphics / reset;
+
+/* Tutoring - Mean GPA Bar Chart */
+
+ods graphics / reset width=6.4in height=4.8in imagemap;
+
+proc sgplot data=WORK.STUDENTPERFORMANCE;
+	vbar Tutoring / response=GPA stat=mean;
+	yaxis grid;
+run;
+
+ods graphics / reset;
+
+/* Extracurricular - Mean GPA Bar Chart */
+
+ods graphics / reset width=6.4in height=4.8in imagemap;
+
+proc sgplot data=WORK.STUDENTPERFORMANCE;
+	vbar Extracurricular / response=GPA stat=mean;
+	yaxis grid;
+run;
+
+ods graphics / reset;
+
+/* Absences - Mean GPA Line Chart */
+
+ods graphics / reset width=6.4in height=4.8in imagemap;
+
+proc sgplot data=WORK.STUDENTPERFORMANCE;
+	vline Absences / response=GPA stat=mean;
+	yaxis grid;
+run;
+
+ods graphics / reset;
+
+/* Linear Regression Model */
+
+ods noproctitle;
+ods graphics / imagemap=on;
+
+proc glmselect data=WORK.STUDENTPERFORMANCE 
+		outdesign(addinputvars)=Work.reg_design;
+	class ParentalEducation ParentalSupport / param=glm;
+	model GPA=Age StudyTimeWeekly Absences Tutoring Extracurricular Sports Music 
+		Volunteering ParentalEducation ParentalSupport/ showpvalues selection=none;
+run;
+
+proc reg data=Work.reg_design alpha=0.05 plots(only)=(diagnostics residuals 
+		observedbypredicted);
+	where ParentalEducation is not missing and ParentalSupport is not missing;
+	ods select DiagnosticsPanel ResidualPlot ObservedByPredicted;
+	model GPA=&_GLSMOD /;
+	run;
+quit;
+
+proc delete data=Work.reg_design;
+run;
+
+/* N-Way ANOVA Model */
+
+ods noproctitle;
+ods graphics / imagemap=on;
+
+proc glm data=WORK.STUDENTPERFORMANCE;
+	class Age Gender Ethnicity ParentalEducation StudyTimeWeekly Absences Tutoring 
+		ParentalSupport Extracurricular Sports Music Volunteering;
+	model GPA=Age Gender Ethnicity ParentalEducation StudyTimeWeekly Absences 
+		Tutoring ParentalSupport Extracurricular Sports Music Volunteering / ss1 ss3;
+	lsmeans Age Gender Ethnicity ParentalEducation StudyTimeWeekly Absences 
+		Tutoring ParentalSupport Extracurricular Sports Music Volunteering / 
+		adjust=tukey pdiff=all alpha=0.05 cl;
+quit;
